@@ -38,7 +38,7 @@ export interface WeatherData {
 
 
 const AVALANCHE_DATA_URL = 'https://raw.githubusercontent.com/SIG212/Scraper-nivologie/main/date_nivologie.json';
-const ANM_DATA_URL = 'https://api.codetabs.com/v1/proxy/?quest=https://www.meteoromania.ro/wp-json/meteoapi/v2/starea-vremii';
+const ANM_DATA_URL = 'https://www.meteoromania.ro/wp-json/meteoapi/v2/starea-vremii';
 
 // Mapping for ANM Stations (High/Low altitude)
 const ANM_STATION_MAPPING: Record<string, { high: string, low: string }> = {
@@ -47,9 +47,9 @@ const ANM_STATION_MAPPING: Record<string, { high: string, low: string }> = {
     'rodnei': { high: 'IEZER', low: 'SIGHETUL MARMATIEI' },
     'retezat': { high: 'PARANG', low: 'STRAJA' },
     'piatra_craiului': { high: 'VARFUL OMU', low: 'PREDEAL' },
-    'bistritei': { high: 'CALIMANI RETITIS', low: 'POIANA STAMPEI' },
+    'bistritei': { high: 'CALIMANI (RETITIS)', low: 'POIANA STAMPEI' },
     'ceahlau': { high: 'CEAHLAU TOACA', low: 'TOPLITA' },
-    'calimani': { high: 'CALIMANI RETITIS', low: 'POIANA STAMPEI' },
+    'calimani': { high: 'CALIMANI (RETITIS)', low: 'POIANA STAMPEI' },
     'hasmas': { high: 'CEAHLAU TOACA', low: 'JOSENI' },
     'maramuresului': { high: 'IEZER', low: 'SIGHETUL MARMATIEI' },
     'parang_sureanu': { high: 'PARANG', low: 'STRAJA' },
@@ -125,7 +125,7 @@ export const weatherService = {
                 if (mapping) {
                     const targetStation = isHigh ? mapping.high : mapping.low;
                     const feature = anmJson.features.find((f: any) =>
-                        f.properties.nume && f.properties.nume.toUpperCase().includes(targetStation)
+                        f.properties.nume && f.properties.nume.toUpperCase() === targetStation.toUpperCase()
                     );
 
                     if (feature && feature.properties.zapada && feature.properties.zapada !== 'indisponibil') {
