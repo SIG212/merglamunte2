@@ -20,8 +20,8 @@ export default function ForecastPage() {
     const handleShare = async () => {
         const categories = [
             { id: 'rain', title: 'Pentru Ploaie', show: (weather?.maxPrecipHour || 0) > 0.1, items: ['Poncho/pelerina', 'Hardshell', 'Suprapantaloni', 'Bocanci impermeabili', 'Sapca/palarie', 'Șosete de schimb', 'Folie de supraviețuire', 'Frontala', 'Baterie externă'] },
-            { id: 'winter', title: 'Pentru Zăpadă', show: (season === 'Iarnă' || (weather?.snowDepth || 0) > 0), items: ['Parazapezi', 'Pantaloni lungi', 'Bocanci impermeabili', 'Polar', 'Gherute', 'Șosete de iarna', 'Hardshell', 'Manusi (textile+imp.)', 'Caciula', 'Ochelari de soare'] },
-            { id: 'winter_tech', title: 'Pentru zăpadă +1800m si traseu tehnic', show: ((season === 'Iarnă' || (weather?.snowDepth || 0) > 0) && altitude >= 1800), items: ['Colțari', 'Piolet', 'Cască de alpinism', 'Kit Avalanșă', 'Bocanci de iarna', 'Ochelari de schi', 'Ham si coarda'] },
+            { id: 'winter', title: 'Pentru Zăpadă', show: season === 'Iarnă' || hasSnowOnTrail, items: ['Parazapezi', 'Pantaloni lungi', 'Bocanci impermeabili', 'Polar', 'Gherute', 'Șosete de iarna', 'Hardshell', 'Manusi (textile+imp.)', 'Caciula', 'Ochelari de soare'] },
+            { id: 'winter_tech', title: 'Pentru zăpadă +1800m si traseu tehnic', show: (season === 'Iarnă' || hasSnowOnTrail) && altitude >= 1800, items: ['Colțari', 'Piolet', 'Cască de alpinism', 'Kit Avalanșă', 'Bocanci de iarna', 'Ochelari de schi', 'Ham si coarda'] },
             { id: 'normal', title: 'Drumeție Normală', show: true, items: ['Bocanci de munte', 'Polar', 'Softshell', 'Pantaloni lungi', 'Tricou/bluza', 'Sosete', 'Trusa prim ajutor', 'Ochelari de soare', 'Frontala', 'Baterie externă', 'Mancare', 'Pijamale', 'Trusa igiena', 'Haine schimb'] }
         ];
 
@@ -62,6 +62,7 @@ export default function ForecastPage() {
     const mountain = MOUNTAINS.find(m => m.id === mountainId);
 
     const { data: weather, isLoading, isError } = useWeather(mountainId, date, altitude);
+    const hasSnowOnTrail = (weather?.trailSnow?.max || 0) > 0 || (weather?.anmSnowDepth || 0) > 0;
 
     // Season Detection
     const season = useMemo(() => {
@@ -89,16 +90,24 @@ export default function ForecastPage() {
 
     const primaryFactors = [
         {
-            id: 'windchill',
-            label: "Windchill (08-20)",
+            id: 'temperature',
+            label: "Temperatură",
+            icon: "thermostat",
+            value: weather?.temperature !== undefined ? `${weather.temperature}°C` : 'N/A',
+            remark: "Maximă în intervalul 08-20.",
+            level: 'green' as const
+        },
+        {
+            id: 'felt-temp',
+            label: "Temperatură resimțită",
             icon: "device_thermostat",
-            value: `${weather?.windChill}°C`,
+            value: weather?.windChill !== undefined ? `${weather.windChill}°C` : 'N/A',
             remark: getWindchillRemark(weather?.windChill || 0),
             level: getWindchillLevel(weather?.windChill || 0)
         },
         {
             id: 'wind',
-            label: "Vânt (08-20)",
+            label: "Vânt mediu",
             icon: "air",
             value: `${weather?.windSpeed} km/h`,
             remark: getWindRemark(weather?.windSpeed || 0),
@@ -106,7 +115,7 @@ export default function ForecastPage() {
         },
         {
             id: 'precip',
-            label: "Precipitații (max/h 08-20)",
+            label: "Precipitații max/oră",
             icon: "water_drop",
             value: `${weather?.maxPrecipHour} mm/h`,
             remark: getPrecipitationRemark(weather?.maxPrecipHour || 0),
@@ -114,7 +123,7 @@ export default function ForecastPage() {
         },
         {
             id: 'total-precip',
-            label: "Precipitații Totale (08-20)",
+            label: "Precipitații totale",
             icon: "rainy",
             value: `${weather?.precipitation} mm`,
             remark: getTotalPrecipRemark(weather?.precipitation || 0),
@@ -144,24 +153,22 @@ export default function ForecastPage() {
             remark: getHumidityRemark(weather?.humidity || 50),
             level: getHumidityLevel(weather?.humidity || 50)
         },
-        {
-            id: 'snow-depth',
-            label: "Zăpadă (Prognoză)",
+        ...(weather?.trailSnow ? [{
+            id: 'trail-snow',
+            label: "Zăpadă pe traseu",
             icon: "ac_unit",
-            value: `${weather?.snowDepth} cm`,
-            remark: getSnowDepthRemark(weather?.snowDepth || 0),
-            level: getSnowDepthLevel(weather?.snowDepth || 0)
-        },
-        {
+            value: `${weather.trailSnow.min}–${weather.trailSnow.max} cm`,
+            remark: <>Grosimea straturilor de zăpadă <b>prezente</b> pe traseu.</>,
+            level: getSnowDepthLevel(weather.trailSnow.max)
+        }] : []),
+        ...(weather?.anmSnowDepth !== undefined ? [{
             id: 'anm-snow-depth',
-            label: "Strat Zăpadă ANM",
+            label: "Strat zăpadă ANM",
             icon: "ac_unit",
-            value: weather?.anmSnowDepth !== undefined ? `${weather.anmSnowDepth} cm` : 'N/A',
-            remark: weather?.anmSnowDepth !== undefined
-                ? `Măsurat la ${weather.anmStationName} (${weather.anmUpdatedAt || 'N/A'})`
-                : 'Măsurătoare indisponibilă pentru această dată.',
-            level: getSnowDepthLevel(weather?.anmSnowDepth || 0)
-        },
+            value: `${weather.anmSnowDepth} cm`,
+            remark: `Măsurat la ${weather.anmStationName} (${weather.anmUpdatedAt || 'N/A'})`,
+            level: getSnowDepthLevel(weather.anmSnowDepth)
+        }] : []),
 
 
         {
@@ -199,7 +206,7 @@ export default function ForecastPage() {
             if (isDifficultMountain) {
                 return {
                     level: 5, // Visual hack for RED level
-                    uiLevel: 'red',
+                    uiLevel: 'red' as const,
                     value: 'Risc Avalanșă Necunoscut',
                     remark: 'Apelați Salvamont pentru informații. Teren alpin periculos.',
                     text: 'Necunoscut',
@@ -247,11 +254,12 @@ export default function ForecastPage() {
 
     // 📝 CONCISE SUMMARY STRING
     const conditionNames: Record<string, string> = {
-        'windchill': 'Frig',
+        'felt-temp': 'Frig',
         'wind': 'Vânt',
         'visibility': 'Ceață',
         'precip': 'Precipitații',
-        'snow-depth': 'Zăpadă',
+        'trail-snow': 'Zăpadă',
+        'anm-snow-depth': 'Zăpadă',
         'ice': 'Gheață',
         'uv': 'Soare Puternic',
         'humidity': 'Umiditate',
@@ -275,9 +283,16 @@ export default function ForecastPage() {
         return 'text-alpine-emerald';
     };
 
-    const prognozaIds = ['windchill', 'wind', 'precip', 'total-precip', 'visibility', 'uv', 'humidity', 'precip-prob', 'gusts', 'snow-depth'];
-    const prognozaFactors = primaryFactors.filter(f => prognozaIds.includes(f.id));
-    const todayFactors = primaryFactors.filter(f => f.id === 'anm-snow-depth');
+    const weatherGroups: { title: string; ids: string[]; avalanche?: boolean }[] = [
+        { title: 'Temperatură', ids: ['temperature', 'felt-temp'] },
+        { title: 'Zăpadă și avalanșă', ids: ['trail-snow', 'anm-snow-depth'], avalanche: true },
+        { title: 'Probabilitate și condiții', ids: ['precip-prob', 'weather-code'] },
+        { title: 'Precipitații', ids: ['precip', 'total-precip'] },
+        { title: 'Vânt', ids: ['wind', 'gusts'] },
+        { title: 'Umiditate', ids: ['humidity'] },
+        { title: 'Index UV', ids: ['uv'] },
+        { title: 'Vizibilitate', ids: ['visibility'] },
+    ];
 
 
     return (
@@ -398,54 +413,27 @@ export default function ForecastPage() {
 
                                 {showWeatherFactors && (
                                     <div className="px-5 pb-6 animate-in slide-in-from-top-2 fade-in duration-300 space-y-6">
-                                        {/* SECTION 1: PROGNOZA */}
-                                        <div>
-                                            <h3 className="text-zinc-400 text-[10px] font-black uppercase tracking-widest mb-3 px-1">Prognoza</h3>
-                                            <div className="grid grid-cols-2 gap-3">
-                                                {prognozaFactors.map(f => (
-                                                    <div key={f.id} className={`bg-zinc-50/50 p-5 rounded-3xl flex flex-col justify-between h-40 border border-zinc-100 shadow-sm transition-all hover:bg-white hover:-translate-y-1 hover:shadow-md relative overflow-hidden group ${f.level === 'red' ? 'ring-1 ring-red-200 bg-red-50/50' : f.level === 'yellow' ? 'ring-1 ring-amber-200 bg-amber-50/50' : ''}`}>
-                                                        <span className="material-symbols-outlined absolute -bottom-4 -right-4 text-6xl opacity-[0.03] -rotate-12 pointer-events-none group-hover:opacity-[0.06] transition-opacity">{f.icon}</span>
-                                                        <div className="flex items-center space-x-2 relative z-10">
-                                                            <span className={`material-symbols-outlined text-sm ${f.level === 'red' ? 'text-red-500' : f.level === 'yellow' ? 'text-amber-500' : 'text-alpine-emerald'}`}>{f.icon}</span>
-                                                            <span className={`text-[9px] font-black uppercase tracking-widest ${f.level === 'red' ? 'text-red-600' : f.level === 'yellow' ? 'text-amber-600' : 'text-alpine-emerald'}`}>{f.label.split(' (')[0]}</span>
-                                                        </div>
-                                                        <div className={`text-2xl font-black tracking-tight mt-1 relative z-10 ${f.level === 'red' ? 'text-red-600' : f.level === 'yellow' ? 'text-amber-600' : 'text-alpine-slate'}`}>{f.value}</div>
-                                                        <div className="text-[10px] text-zinc-500 leading-snug font-medium mt-auto relative z-10">{f.remark}</div>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </div>
+                                        {weatherGroups.map(group => {
+                                            const factors = group.ids.flatMap(id => {
+                                                const factor = primaryFactors.find(item => item.id === id);
+                                                return factor ? [factor] : [];
+                                            });
+                                            if (factors.length === 0 && !(group.avalanche && avalancheInfo)) return null;
 
-                                        {/* SECTION 2: FACTORI DE ASTAZI */}
-                                        <div>
-                                            <h3 className="text-zinc-400 text-[10px] font-black uppercase tracking-widest mb-3 px-1">Factori din prezent care pot impacta drumetia ta viitoare</h3>
-                                            <div className="grid grid-cols-2 gap-3">
-                                                {avalancheInfo && (
-                                                    <div className={`bg-zinc-50/50 p-5 rounded-3xl flex flex-col justify-between h-40 border border-zinc-100 shadow-sm transition-all hover:bg-white hover:-translate-y-1 hover:shadow-md relative overflow-hidden group ${avalancheInfo.uiLevel === 'red' ? 'ring-1 ring-red-200 bg-red-50/50' : avalancheInfo.uiLevel === 'yellow' ? 'ring-1 ring-amber-200 bg-amber-50/50' : ''}`}>
-                                                        <span className="material-symbols-outlined absolute -bottom-4 -right-4 text-6xl opacity-[0.03] -rotate-12 pointer-events-none group-hover:opacity-[0.06] transition-opacity">report</span>
-                                                        <div className="flex items-center space-x-2 relative z-10">
-                                                            <span className={`material-symbols-outlined text-sm ${avalancheInfo.uiLevel === 'red' ? 'text-red-500' : 'text-amber-500'}`}>report</span>
-                                                            <span className={`text-[9px] font-black uppercase tracking-widest ${avalancheInfo.uiLevel === 'red' ? 'text-red-600' : 'text-amber-600'}`}>Avalansa</span>
-                                                        </div>
-                                                        <div className={`text-3xl font-black tracking-tighter mt-1 relative z-10 ${avalancheInfo.uiLevel === 'red' ? 'text-red-600' : 'text-amber-600'}`}>{avalancheInfo.level}/5</div>
-                                                        <div className="text-[10px] text-zinc-500 leading-snug font-medium mt-auto relative z-10">
-                                                            <div>{avalancheInfo.text}</div>
-                                                        </div>
+                                            return (
+                                                <div key={group.title}>
+                                                    <h3 className="text-zinc-400 text-[10px] font-black uppercase tracking-widest mb-3 px-1">{group.title}</h3>
+                                                    <div className="grid grid-cols-2 gap-3">
+                                                        {factors.map(factor => (
+                                                            <FactorCard key={factor.id} factor={factor} />
+                                                        ))}
+                                                        {group.avalanche && avalancheInfo && (
+                                                            <AvalancheCard info={avalancheInfo} />
+                                                        )}
                                                     </div>
-                                                )}
-                                                {todayFactors.map(f => (
-                                                    <div key={f.id} className={`bg-zinc-50/50 p-5 rounded-3xl flex flex-col justify-between h-40 border border-zinc-100 shadow-sm transition-all hover:bg-white hover:-translate-y-1 hover:shadow-md relative overflow-hidden group ${f.level === 'red' ? 'ring-1 ring-red-200 bg-red-50/50' : f.level === 'yellow' ? 'ring-1 ring-amber-200 bg-amber-50/50' : ''}`}>
-                                                        <span className="material-symbols-outlined absolute -bottom-4 -right-4 text-6xl opacity-[0.03] -rotate-12 pointer-events-none group-hover:opacity-[0.06] transition-opacity">{f.icon}</span>
-                                                        <div className="flex items-center space-x-2 relative z-10">
-                                                            <span className={`material-symbols-outlined text-sm ${f.level === 'red' ? 'text-red-500' : f.level === 'yellow' ? 'text-amber-500' : 'text-alpine-emerald'}`}>{f.icon}</span>
-                                                            <span className={`text-[9px] font-black uppercase tracking-widest ${f.level === 'red' ? 'text-red-600' : f.level === 'yellow' ? 'text-amber-600' : 'text-alpine-emerald'}`}>{f.label.split(' (')[0]}</span>
-                                                        </div>
-                                                        <div className={`text-2xl font-black tracking-tight mt-1 relative z-10 ${f.level === 'red' ? 'text-red-600' : f.level === 'yellow' ? 'text-amber-600' : 'text-alpine-slate'}`}>{f.value}</div>
-                                                        <div className="text-[10px] text-zinc-500 leading-snug font-medium mt-auto relative z-10">{f.remark}</div>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </div>
+                                                </div>
+                                            );
+                                        })}
                                     </div>
                                 )}
                             </div>
@@ -509,7 +497,7 @@ export default function ForecastPage() {
                                         )}
 
                                         {/* WINTER GEAR */}
-                                        {(season === 'Iarnă' || (weather?.snowDepth || 0) > 0) && (
+                                        {(season === 'Iarnă' || hasSnowOnTrail) && (
                                             <div className="space-y-3 pt-4 border-t border-zinc-100">
                                                 <div className="flex items-center gap-2 text-sky-500">
                                                     <span className="material-symbols-outlined text-lg">ac_unit</span>
@@ -535,7 +523,7 @@ export default function ForecastPage() {
                                         )}
 
                                         {/* WINTER TECHNICAL GEAR (+1800m) */}
-                                        {((season === 'Iarnă' || (weather?.snowDepth || 0) > 0) && altitude >= 1800) && (
+                                        {((season === 'Iarnă' || hasSnowOnTrail) && altitude >= 1800) && (
                                             <div className="space-y-3 pt-4 border-t border-zinc-100">
                                                 <div className="flex items-center gap-2 text-indigo-500">
                                                     <span className="material-symbols-outlined text-lg">severe_cold</span>
@@ -624,6 +612,49 @@ export default function ForecastPage() {
     );
 }
 
+function FactorCard({ factor }: {
+    factor: {
+        id: string;
+        label: string;
+        icon: string;
+        value: string;
+        remark: React.ReactNode;
+        level: 'red' | 'yellow' | 'green';
+    };
+}) {
+    return (
+        <div className={`bg-zinc-50/50 p-5 rounded-3xl flex flex-col justify-between min-h-40 border border-zinc-100 shadow-sm transition-all hover:bg-white hover:-translate-y-1 hover:shadow-md relative overflow-hidden group ${factor.level === 'red' ? 'ring-1 ring-red-200 bg-red-50/50' : factor.level === 'yellow' ? 'ring-1 ring-amber-200 bg-amber-50/50' : ''}`}>
+            <span className="material-symbols-outlined absolute -bottom-4 -right-4 text-6xl opacity-[0.03] -rotate-12 pointer-events-none group-hover:opacity-[0.06] transition-opacity">{factor.icon}</span>
+            <div className="flex items-center space-x-2 relative z-10">
+                <span className={`material-symbols-outlined text-sm ${factor.level === 'red' ? 'text-red-500' : factor.level === 'yellow' ? 'text-amber-500' : 'text-alpine-emerald'}`}>{factor.icon}</span>
+                <span className={`text-[9px] font-black uppercase tracking-widest ${factor.level === 'red' ? 'text-red-600' : factor.level === 'yellow' ? 'text-amber-600' : 'text-alpine-emerald'}`}>{factor.label}</span>
+            </div>
+            <div className={`text-2xl font-black tracking-tight mt-1 relative z-10 ${factor.level === 'red' ? 'text-red-600' : factor.level === 'yellow' ? 'text-amber-600' : 'text-alpine-slate'}`}>{factor.value}</div>
+            <div className="text-[10px] text-zinc-500 leading-snug font-medium mt-auto relative z-10">{factor.remark}</div>
+        </div>
+    );
+}
+
+function AvalancheCard({ info }: {
+    info: {
+        uiLevel: 'red' | 'yellow' | 'green';
+        level: number;
+        remark: string;
+    };
+}) {
+    return (
+        <div className={`bg-zinc-50/50 p-5 rounded-3xl flex flex-col justify-between min-h-40 border border-zinc-100 shadow-sm transition-all hover:bg-white hover:-translate-y-1 hover:shadow-md relative overflow-hidden group ${info.uiLevel === 'red' ? 'ring-1 ring-red-200 bg-red-50/50' : info.uiLevel === 'yellow' ? 'ring-1 ring-amber-200 bg-amber-50/50' : ''}`}>
+            <span className="material-symbols-outlined absolute -bottom-4 -right-4 text-6xl opacity-[0.03] -rotate-12 pointer-events-none group-hover:opacity-[0.06] transition-opacity">report</span>
+            <div className="flex items-center space-x-2 relative z-10">
+                <span className={`material-symbols-outlined text-sm ${info.uiLevel === 'red' ? 'text-red-500' : info.uiLevel === 'yellow' ? 'text-amber-500' : 'text-alpine-emerald'}`}>report</span>
+                <span className={`text-[9px] font-black uppercase tracking-widest ${info.uiLevel === 'red' ? 'text-red-600' : info.uiLevel === 'yellow' ? 'text-amber-600' : 'text-alpine-emerald'}`}>Avalanșă</span>
+            </div>
+            <div className={`text-3xl font-black tracking-tighter mt-1 relative z-10 ${info.uiLevel === 'red' ? 'text-red-600' : info.uiLevel === 'yellow' ? 'text-amber-600' : 'text-alpine-slate'}`}>{info.level}/5</div>
+            <div className="text-[10px] text-zinc-500 leading-snug font-medium mt-auto relative z-10">{info.remark}</div>
+        </div>
+    );
+}
+
 // 🌡️ THRESHOLDS LOGIC
 
 
@@ -646,9 +677,9 @@ function getWindLevel(speed: number): 'red' | 'yellow' | 'green' {
 }
 
 function getWindRemark(speed: number) {
-    if (speed > 50) return "Face drumeția extrem de periculoasă pe creste.";
-    if (speed >= 30) return "Vânt puternic, necesită echilibru și windstopper.";
-    return "Vânt slab, nu afectează mobilitatea.";
+    if (speed > 50) return "Face drumeția neplăcută și periculoasă. Recomandăm anularea.";
+    if (speed >= 30) return "Vânt puternic. Afectează temperatura resimțită.";
+    return "Vânt slab. Afectează temperatura resimțită.";
 }
 
 function getPrecipitationLevel(mm: number): 'red' | 'yellow' | 'green' {
@@ -658,7 +689,7 @@ function getPrecipitationLevel(mm: number): 'red' | 'yellow' | 'green' {
 }
 
 function getPrecipitationRemark(mm: number) {
-    if (mm > 5) return "Vizibilitate nulă, risc major de rătăcire.";
+    if (mm > 5) return "Precipitații puternice, recomandăm anularea.";
     if (mm >= 2) return "Ploaie/Ninsoare moderată, necesită haine impermeabile.";
     return "Fără precipitații semnificative.";
 }
@@ -684,9 +715,9 @@ function getTotalPrecipLevel(mm: number): 'red' | 'yellow' | 'green' {
 }
 
 function getTotalPrecipRemark(mm: number) {
-    if (mm > 15) return "Cantități mari de apă. Risc de viituri/noroi.";
+    if (mm > 15) return "Cantități mari de precipitații. Recomandăm anularea.";
     if (mm > 5) return "Precipitații moderate acumulate.";
-    return "Precipitații nesemnificative.";
+    return "Precipitații puține.";
 }
 
 function getUVLevel(index: number): 'red' | 'yellow' | 'green' {
@@ -734,12 +765,6 @@ function getSnowDepthLevel(cm: number): 'red' | 'yellow' | 'green' {
     return 'green';
 }
 
-function getSnowDepthRemark(cm: number) {
-    if (cm > 100) return "Strat de zăpadă consistent, necesită rachete sau schiuri.";
-    if (cm > 20) return "Strat subțire, dar prezent. Atenție la zonele cu gheață.";
-    return "Strat de zăpadă minim.";
-}
-
 function getPrecipProbLevel(p: number): 'red' | 'yellow' | 'green' {
     if (p > 70) return 'red';
     if (p > 40) return 'yellow';
@@ -748,7 +773,7 @@ function getPrecipProbLevel(p: number): 'red' | 'yellow' | 'green' {
 
 function getPrecipProbRemark(p: number) {
     if (p > 70) return "Precipitații aproape sigure. Pregătiți echipamentul impermeabil.";
-    if (p > 40) return "Șanse moderate de precipitații. Fiți vigilenți.";
+    if (p > 40) return "Șanse moderate de precipitații. Fiți prudenți și verificați prognoza constant.";
     return "Risc scăzut de precipitații.";
 }
 

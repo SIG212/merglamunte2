@@ -28,6 +28,10 @@ export interface WeatherData {
     anmSnowDepth?: number;
     anmStationName?: string;
     anmUpdatedAt?: string;
+    trailSnow?: {
+        min: number;
+        max: number;
+    };
     avalancheRisk?: {
         level: number;
         text: string;
@@ -40,29 +44,41 @@ export interface WeatherData {
 const AVALANCHE_DATA_URL = 'https://raw.githubusercontent.com/SIG212/Scraper-nivologie/main/date_nivologie.json';
 const ANM_DATA_URL = '/api/anm';
 
+type AnmStation = { name: string; altitude: number };
+
 // Mapping for ANM Stations (High/Low altitude)
-const ANM_STATION_MAPPING: Record<string, { high: string, low: string }> = {
-    'bucegi': { high: 'VARFUL OMU', low: 'SINAIA 1500' },
-    'fagaras': { high: 'BALEA LAC', low: 'VOINEASA' },
-    'rodnei': { high: 'IEZER', low: 'SIGHETUL MARMATIEI' },
-    'retezat': { high: 'PARANG', low: 'STRAJA' },
-    'piatra_craiului': { high: 'VARFUL OMU', low: 'PREDEAL' },
-    'bistritei': { high: 'CALIMANI (RETITIS)', low: 'POIANA STAMPEI' },
-    'ceahlau': { high: 'CEAHLAU TOACA', low: 'TOPLITA' },
-    'calimani': { high: 'CALIMANI (RETITIS)', low: 'POIANA STAMPEI' },
-    'hasmas': { high: 'CEAHLAU TOACA', low: 'JOSENI' },
-    'maramuresului': { high: 'IEZER', low: 'SIGHETUL MARMATIEI' },
-    'parang_sureanu': { high: 'PARANG', low: 'STRAJA' },
-    'ciucas_piatra_mare': { high: 'SINAIA 1500', low: 'PREDEAL' },
-    'tarcu_godeanu': { high: 'TARCU', low: 'CUNTU' },
-    'buila': { high: 'VOINEASA', low: 'POLOVRAGI' },
-    'cozia': { high: 'VOINEASA', low: 'POLOVRAGI' },
-    'iezer': { high: 'VARFUL OMU', low: 'SINAIA 1500' },
-    'baiului': { high: 'SINAIA 1500', low: 'PREDEAL' },
-    'cindrel': { high: 'PALTINIS', low: 'PALTINIS' },
-    'mehedinti_cernei': { high: 'CUNTU', low: 'BAILE HERCULANE' },
-    'apuseni': { high: 'VLADEASA 1800', low: 'BAISOARA' }
+const ANM_STATION_MAPPING: Record<string, { high: AnmStation; low: AnmStation }> = {
+    'bucegi': { high: { name: 'VARFUL OMU', altitude: 2504 }, low: { name: 'SINAIA 1500', altitude: 1500 } },
+    'fagaras': { high: { name: 'BALEA LAC', altitude: 2038 }, low: { name: 'VOINEASA', altitude: 587 } },
+    'rodnei': { high: { name: 'IEZER', altitude: 1785 }, low: { name: 'SIGHETUL MARMATIEI', altitude: 370 } },
+    'retezat': { high: { name: 'PARANG', altitude: 1585 }, low: { name: 'STRAJA', altitude: 1445 } },
+    'piatra_craiului': { high: { name: 'VARFUL OMU', altitude: 2504 }, low: { name: 'PREDEAL', altitude: 1090 } },
+    'bistritei': { high: { name: 'CALIMANI (RETITIS)', altitude: 2021 }, low: { name: 'POIANA STAMPEI', altitude: 910 } },
+    'ceahlau': { high: { name: 'CEAHLAU TOACA', altitude: 1897 }, low: { name: 'TOPLITA', altitude: 650 } },
+    'calimani': { high: { name: 'CALIMANI (RETITIS)', altitude: 2021 }, low: { name: 'POIANA STAMPEI', altitude: 910 } },
+    'hasmas': { high: { name: 'CEAHLAU TOACA', altitude: 1897 }, low: { name: 'JOSENI', altitude: 750 } },
+    'maramuresului': { high: { name: 'IEZER', altitude: 1785 }, low: { name: 'SIGHETUL MARMATIEI', altitude: 370 } },
+    'parang_sureanu': { high: { name: 'PARANG', altitude: 1585 }, low: { name: 'STRAJA', altitude: 1445 } },
+    'ciucas_piatra_mare': { high: { name: 'SINAIA 1500', altitude: 1500 }, low: { name: 'PREDEAL', altitude: 1090 } },
+    'tarcu_godeanu': { high: { name: 'TARCU', altitude: 2180 }, low: { name: 'CUNTU', altitude: 1450 } },
+    'buila': { high: { name: 'VOINEASA', altitude: 587 }, low: { name: 'POLOVRAGI', altitude: 525 } },
+    'cozia': { high: { name: 'VOINEASA', altitude: 587 }, low: { name: 'POLOVRAGI', altitude: 525 } },
+    'iezer': { high: { name: 'VARFUL OMU', altitude: 2504 }, low: { name: 'SINAIA 1500', altitude: 1500 } },
+    'baiului': { high: { name: 'SINAIA 1500', altitude: 1500 }, low: { name: 'PREDEAL', altitude: 1090 } },
+    'cindrel': { high: { name: 'PALTINIS', altitude: 1440 }, low: { name: 'PALTINIS', altitude: 1440 } },
+    'mehedinti_cernei': { high: { name: 'CUNTU', altitude: 1450 }, low: { name: 'BAILE HERCULANE', altitude: 160 } },
+    'apuseni': { high: { name: 'VLADEASA 1800', altitude: 1800 }, low: { name: 'BAISOARA', altitude: 1360 } }
 };
+
+const SNOW_MODEL_WEIGHTS: Record<string, number> = {
+    snow_depth_icon_eu: 3,
+    snow_depth_gfs_seamless: 1,
+    snow_depth_ecmwf_ifs: 1,
+};
+const ANM_SNOW_WEIGHT = 3;
+const ALTITUDE_SNOW_GRADIENT = 0.05;
+const ALTITUDE_SNOW_CAP_M = 2500;
+const VALLEY_SNOW_FACTOR = 2.7;
 
 // Mapping between our mountain IDs and the JSON keys from date_nivologie.json
 const AVALANCHE_MAPPING: Record<string, string> = {
@@ -83,6 +99,68 @@ const AVALANCHE_MAPPING: Record<string, string> = {
     'ciucas_piatra_mare': 'ciucas'
 };
 
+function snowSampleIndex(times: string[], date: string): number {
+    if (date === bucharestDate(new Date())) {
+        const hour = bucharestHour(new Date()).toString().padStart(2, '0');
+        const current = times.findIndex(time => time.startsWith(`${date}T${hour}`));
+        if (current !== -1) return current;
+    }
+
+    const noon = times.findIndex(time => time.startsWith(`${date}T12:`));
+    return noon !== -1 ? noon : times.findIndex(time => time.startsWith(date));
+}
+
+function bucharestDate(date: Date): string {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Bucharest' }).format(date);
+}
+
+function bucharestHour(date: Date): number {
+    return Number(new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/Bucharest',
+        hour: '2-digit',
+        hourCycle: 'h23',
+    }).format(date));
+}
+
+// H_base is the massif average. The displayed range keeps that average as the
+// low end and uses valley accumulation (altitude correction × 2.7) as the high end.
+function estimateTrailSnow(
+    modelJson: { hourly?: { time?: string[]; [key: string]: unknown } },
+    date: string,
+    altitude: number,
+    referenceAltitude: number,
+    stationSnowCm?: number,
+): { min: number; max: number } | undefined {
+    const times = modelJson.hourly?.time || [];
+    const index = snowSampleIndex(times, date);
+    if (index < 0) return undefined;
+
+    const samples: { cm: number; weight: number }[] = [];
+    for (const [key, weight] of Object.entries(SNOW_MODEL_WEIGHTS)) {
+        const series = modelJson.hourly?.[key];
+        const meters = Array.isArray(series) ? series[index] : undefined;
+        if (typeof meters === 'number' && !Number.isNaN(meters)) {
+            samples.push({ cm: meters * 100, weight });
+        }
+    }
+    if (stationSnowCm !== undefined) {
+        samples.push({ cm: stationSnowCm, weight: ANM_SNOW_WEIGHT });
+    }
+    if (samples.length === 0) return undefined;
+
+    const weightSum = samples.reduce((sum, sample) => sum + sample.weight, 0);
+    const baseCm = samples.reduce((sum, sample) => sum + sample.cm * sample.weight, 0) / weightSum;
+    const altitudeFactor = Math.max(
+        0,
+        1 + ALTITUDE_SNOW_GRADIENT * (Math.min(altitude, ALTITUDE_SNOW_CAP_M) - referenceAltitude) / 100,
+    );
+    const min = Math.max(0, Math.round(baseCm));
+    const max = Math.max(min, Math.round(baseCm * altitudeFactor * VALLEY_SNOW_FACTOR));
+    if (max === 0) return undefined;
+
+    return { min, max };
+}
+
 export const weatherService = {
     getForecast: async (mountainId: string, date: string, altitude: number): Promise<WeatherData> => {
         const mountain = MOUNTAINS.find(m => m.id === mountainId);
@@ -95,12 +173,16 @@ export const weatherService = {
         const isHigh = altitude > mountain.thresholdAltitude;
         const lat = isHigh ? coords.lat_high : coords.lat;
         const lon = isHigh ? coords.lon_high : coords.lon;
+        const station = ANM_STATION_MAPPING[mountainId];
+        const stationRef = station ? (isHigh ? station.high : station.low) : undefined;
+        const snowReferenceAltitude = stationRef?.altitude ?? Math.min(altitude, ALTITUDE_SNOW_CAP_M);
 
         // Fetch Weather and Avalanche data in parallel
-        const [weatherRes, avalancheRes, anmRes] = await Promise.all([
+        const [weatherRes, avalancheRes, anmRes, snowModelRes] = await Promise.all([
             fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&elevation=${altitude}&daily=uv_index_max,sunrise,sunset&hourly=temperature_2m,apparent_temperature,rain,showers,snowfall,snow_depth,visibility,weather_code,wind_speed_80m,wind_speed_10m,windgusts_10m,relative_humidity_2m,precipitation_probability,precipitation&timezone=Europe/Bucharest&windspeed_unit=kmh&precipitation_unit=mm&forecast_days=16&models=ecmwf_ifs`),
             fetch(AVALANCHE_DATA_URL).catch(() => null),
-            fetch(ANM_DATA_URL).catch(() => null)
+            fetch(ANM_DATA_URL).catch(() => null),
+            fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&elevation=${snowReferenceAltitude}&hourly=snow_depth&models=icon_eu,gfs_seamless,ecmwf_ifs&timezone=Europe/Bucharest&forecast_days=16`).catch(() => null)
         ]);
 
 
@@ -125,7 +207,7 @@ export const weatherService = {
                 if (mapping) {
                     const targetStation = isHigh ? mapping.high : mapping.low;
                     const feature = anmJson.features.find((f: any) =>
-                        f.properties.nume && f.properties.nume.toUpperCase() === targetStation.toUpperCase()
+                        f.properties.nume && f.properties.nume.toUpperCase() === targetStation.name.toUpperCase()
                     );
 
                     if (feature && feature.properties.zapada && feature.properties.zapada !== 'indisponibil') {
@@ -283,7 +365,10 @@ export const weatherService = {
             avalancheRisk,
             anmSnowDepth,
             anmStationName,
-            anmUpdatedAt
+            anmUpdatedAt,
+            trailSnow: snowModelRes && snowModelRes.ok
+                ? estimateTrailSnow(await snowModelRes.json(), date, altitude, snowReferenceAltitude, anmSnowDepth)
+                : undefined
         };
     }
 };
