@@ -2,6 +2,15 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MOUNTAINS } from '../data/mountains';
 
+const FEATURED_MOUNTAIN_IDS = ['bucegi', 'fagaras', 'retezat', 'rodnei'];
+const featuredMountains = FEATURED_MOUNTAIN_IDS.flatMap(id => {
+    const mountain = MOUNTAINS.find(item => item.id === id);
+    return mountain ? [mountain] : [];
+});
+const otherMountains = MOUNTAINS
+    .filter(mountain => !FEATURED_MOUNTAIN_IDS.includes(mountain.id))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ro'));
+
 export default function SelectionPage() {
     const navigate = useNavigate();
     const [selectedMountainId, setSelectedMountainId] = useState('');
@@ -39,7 +48,11 @@ export default function SelectionPage() {
                             className="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-2xl px-5 py-4 focus:ring-2 focus:ring-emerald-500 focus:border-transparent outline-none transition-all appearance-none cursor-pointer hover:bg-slate-100"
                         >
                             <option value="" disabled>Alege un munte...</option>
-                            {MOUNTAINS.map(m => (
+                            {featuredMountains.map(m => (
+                                <option key={m.id} value={m.id}>{m.name}</option>
+                            ))}
+                            <option disabled>────────</option>
+                            {otherMountains.map(m => (
                                 <option key={m.id} value={m.id}>{m.name}</option>
                             ))}
                         </select>

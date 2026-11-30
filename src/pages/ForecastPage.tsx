@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { MOUNTAINS } from '../data/mountains';
 import { useWeather } from '../hooks/useWeather';
+import SnowCoverageCard from '../components/SnowCoverageCard';
 
 export default function ForecastPage() {
     const [searchParams] = useSearchParams();
@@ -63,6 +64,7 @@ export default function ForecastPage() {
 
     const { data: weather, isLoading, isError } = useWeather(mountainId, date, altitude);
     const hasSnowOnTrail = (weather?.trailSnow?.max || 0) > 0 || (weather?.anmSnowDepth || 0) > 0;
+    const snowCoverageCm = Math.max(weather?.trailSnow?.max || 0, weather?.anmSnowDepth || 0);
 
     // Season Detection
     const season = useMemo(() => {
@@ -431,6 +433,9 @@ export default function ForecastPage() {
                                                             <AvalancheCard info={avalancheInfo} />
                                                         )}
                                                     </div>
+                                                    {group.avalanche && snowCoverageCm > 20 && (
+                                                        <SnowCoverageCard cm={snowCoverageCm} />
+                                                    )}
                                                 </div>
                                             );
                                         })}
