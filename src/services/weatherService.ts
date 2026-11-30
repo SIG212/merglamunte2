@@ -38,7 +38,7 @@ export interface WeatherData {
 
 
 const AVALANCHE_DATA_URL = 'https://raw.githubusercontent.com/SIG212/Scraper-nivologie/main/date_nivologie.json';
-const ANM_DATA_URL = 'https://www.meteoromania.ro/wp-json/meteoapi/v2/starea-vremii';
+const ANM_DATA_URL = '/api/anm';
 
 // Mapping for ANM Stations (High/Low altitude)
 const ANM_STATION_MAPPING: Record<string, { high: string, low: string }> = {
