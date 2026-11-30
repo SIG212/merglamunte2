@@ -37,7 +37,7 @@ export interface WeatherData {
 }
 
 
-const AVALANCHE_DATA_URL = 'https://raw.githubusercontent.com/SIG212/meteo-scraper/main/date_meteo.json';
+const AVALANCHE_DATA_URL = 'https://raw.githubusercontent.com/SIG212/Scraper-nivologie/main/date_nivologie.json';
 const ANM_DATA_URL = 'https://api.codetabs.com/v1/proxy/?quest=https://www.meteoromania.ro/wp-json/meteoapi/v2/starea-vremii';
 
 // Mapping for ANM Stations (High/Low altitude)
@@ -64,7 +64,7 @@ const ANM_STATION_MAPPING: Record<string, { high: string, low: string }> = {
     'apuseni': { high: 'VLADEASA 1800', low: 'BAISOARA' }
 };
 
-// Mapping between our mountain IDs and the JSON keys
+// Mapping between our mountain IDs and the JSON keys from date_nivologie.json
 const AVALANCHE_MAPPING: Record<string, string> = {
     'bucegi': 'bucegi',
     'fagaras': 'fagaras',
@@ -149,23 +149,29 @@ export const weatherService = {
 
         if (avalancheRes && avalancheRes.ok) {
             const avalancheJson = await avalancheRes.json();
-            avalancheUpdatedAt = avalancheJson.ultima_actualizare;
+            avalancheUpdatedAt = avalancheJson.data_actualizare;
             const mappingKey = AVALANCHE_MAPPING[mountainId];
-            const massifData = mappingKey ? avalancheJson.date[mappingKey] : null;
 
-
-            if (massifData) {
+            if (mappingKey && avalancheJson[mappingKey]) {
                 // Determine altitude category for avalanche
                 const category = altitude >= 1800 ? 'peste_1800' : 'sub_1800';
-                const riskData = massifData[category];
-                if (riskData) {
-                    avalancheRisk = {
-                        level: riskData.nivel,
-                        text: riskData.text,
-                        message: massifData.mesaj,
-                        updatedAt: avalancheUpdatedAt
+                const riskLevel = avalancheJson[mappingKey][category];
+                
+                if (riskLevel !== undefined) {
+                    // Map numeric level to text description
+                    const riskLevels: Record<number, string> = {
+                        1: 'Mic',
+                        2: 'Moderat',
+                        3: 'Considerabil',
+                        4: 'Mare',
+                        5: 'Foarte Mare'
                     };
 
+                    avalancheRisk = {
+                        level: riskLevel,
+                        text: riskLevels[riskLevel] || 'Necunoscut',
+                        updatedAt: avalancheUpdatedAt
+                    };
                 }
             }
         }
