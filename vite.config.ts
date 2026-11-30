@@ -8,4 +8,13 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  server: {
+    proxy: {
+      '/api/anm': {
+        target: 'https://www.meteoromania.ro',
+        changeOrigin: true,
+        rewrite: () => '/wp-json/meteoapi/v2/starea-vremii',
+      },
+    },
+  },
 })
