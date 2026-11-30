@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MOUNTAINS } from '../data/mountains';
+import SnowTodayWidget from '../components/SnowTodayWidget';
 
 const FEATURED_MOUNTAIN_IDS = ['bucegi', 'fagaras', 'retezat', 'rodnei'];
 const featuredMountains = FEATURED_MOUNTAIN_IDS.flatMap(id => {
@@ -103,6 +104,9 @@ export default function SelectionPage() {
                         </svg>
                     </button>
                 </form>
+            </div>
+            <div className="mt-6 w-full max-w-2xl">
+                <SnowTodayWidget />
             </div>
             <mlm-footer></mlm-footer>
         </div>
